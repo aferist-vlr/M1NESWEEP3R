@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() => runApp(const MinesweeperApp());
 
@@ -8,12 +8,111 @@ class MinesweeperApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: GameScreen(),
+      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.blue),
+      home: const MenuScreen(),
     );
   }
 }
+
+//  ГЛАВНОЕ МЕНЮ 
+
+class MenuScreen extends StatefulWidget {
+  const MenuScreen({super.key});
+
+  @override
+  State<MenuScreen> createState() => MenuScreenState();
+}
+
+class MenuScreenState extends State<MenuScreen> {
+  final Map<String, List<int>> modes = {
+    'Новичок':   [9, 9, 10],
+    'Любитель':  [16, 16, 40],
+    'Энтузиаст': [16, 30, 60],
+    'Эксперт':   [24, 30, 99],
+  };
+
+  String selectedMode = 'Новичок';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF1E1E2E), Color(0xFF2D2D44)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'САПЁР',
+                style: TextStyle(
+                  fontSize: 48,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  letterSpacing: 8,
+                ),
+              ),
+              const SizedBox(height: 40),
+              for (final mode in modes.keys)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: SizedBox(
+                    width: 260,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor:
+                            selectedMode == mode ? Colors.blue : Colors.white24,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: () => setState(() => selectedMode = mode),
+                      child: Text(mode, style: const TextStyle(fontSize: 18)),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 30),
+              SizedBox(
+                width: 260,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    backgroundColor: Colors.green,
+                  ),
+                  onPressed: () {
+                    final p = modes[selectedMode]!;
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => GameScreen(
+                          rows: p[0],
+                          cols: p[1],
+                          mines: p[2],
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text(
+                    'НАЧАТЬ ИГРУ',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+//  ИГРА
 
 class Cell {
   bool mine = false;
@@ -23,56 +122,73 @@ class Cell {
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key});
+  final int rows;
+  final int cols;
+  final int mines;
+
+  const GameScreen({
+    super.key,
+    required this.rows,
+    required this.cols,
+    required this.mines,
+  });
 
   @override
-  State<GameScreen> createState() => _GameScreenState();
+  State<GameScreen> createState() => GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> {
-  static const int rows = 10;
-  static const int cols = 10;
-  static const int mines = 12;
-
+class GameScreenState extends State<GameScreen> {
   late List<List<Cell>> grid;
   bool gameOver = false;
   bool win = false;
+  int flags = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    reset();
+  }
 
   void reset() {
     final rnd = Random();
-    grid = List.generate(rows, (_) => List.generate(cols, (_) => Cell()));
+    gameOver = false;
+    win = false;
+    flags = 0;
 
+    grid = List.generate(
+        widget.rows, (_) => List.generate(widget.cols, (_) => Cell()));
+
+    // Расставляем мины случайно
     int placed = 0;
-    while (placed < mines) {
-      final r = rnd.nextInt(rows);
-      final c = rnd.nextInt(cols);
+    while (placed < widget.mines) {
+      final r = rnd.nextInt(widget.rows);
+      final c = rnd.nextInt(widget.cols);
       if (!grid[r][c].mine) {
         grid[r][c].mine = true;
         placed++;
       }
     }
 
-    for (int r = 0; r < rows; r++) {
-      for (int c = 0; c < cols; c++) {
-        if (!grid[r][c].mine) {
-          grid[r][c].neighbors = countMinesAround(r, c);
-        }
+    // Считаем соседей-мин у каждой клетки
+    for (int r = 0; r < widget.rows; r++) {
+      for (int c = 0; c < widget.cols; c++) {
+        grid[r][c].neighbors = countMines(r, c);
       }
     }
-
-    gameOver = false;
-    win = false;
     setState(() {});
   }
 
-  int countMinesAround(int r, int c) {
+  int countMines(int r, int c) {
     int n = 0;
     for (int dr = -1; dr <= 1; dr++) {
       for (int dc = -1; dc <= 1; dc++) {
         if (dr == 0 && dc == 0) continue;
-        final nr = r + dr;
-        final nc = c + dc;
-        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc].mine) {
+        final nr = r + dr, nc = c + dc;
+        if (nr >= 0 &&
+            nr < widget.rows &&
+            nc >= 0 &&
+            nc < widget.cols &&
+            grid[nr][nc].mine) {
           n++;
         }
       }
@@ -84,7 +200,6 @@ class _GameScreenState extends State<GameScreen> {
     if (gameOver) return;
     final cell = grid[r][c];
     if (cell.open || cell.flag) return;
-
     cell.open = true;
 
     if (cell.mine) {
@@ -95,12 +210,16 @@ class _GameScreenState extends State<GameScreen> {
       }
       gameOver = true;
     } else if (cell.neighbors == 0) {
+      // Открываем пустую область каскадом
       for (int dr = -1; dr <= 1; dr++) {
         for (int dc = -1; dc <= 1; dc++) {
           if (dr == 0 && dc == 0) continue;
-          final nr = r + dr;
-          final nc = c + dc;
-          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+          final nr = r + dr, nc = c + dc;
+          if (nr >= 0 &&
+              nr < widget.rows &&
+              nc >= 0 &&
+              nc < widget.cols &&
+              !grid[nr][nc].open) {
             open(nr, nc);
           }
         }
@@ -110,107 +229,139 @@ class _GameScreenState extends State<GameScreen> {
     setState(() {});
   }
 
+  void toggleFlag(int r, int c) {
+    if (gameOver) return;
+    final cell = grid[r][c];
+    if (cell.open) return;
+    setState(() {
+      cell.flag = !cell.flag;
+      flags += cell.flag ? 1 : -1;
+    });
+  }
+
   void checkWin() {
-    bool allOpen = true;
+    int closed = 0;
     for (final row in grid) {
       for (final x in row) {
-        if (!x.mine && !x.open) allOpen = false;
+        if (!x.open) closed++;
       }
     }
-    if (allOpen) {
+    if (closed == widget.mines) {
       win = true;
       gameOver = true;
     }
   }
 
-  void toggleFlag(int r, int c) {
-    if (gameOver) return;
-    if (!grid[r][c].open) {
-      grid[r][c].flag = !grid[r][c].flag;
-      setState(() {});
-    }
+  Color cellColor(Cell cell) {
+    if (cell.open) return cell.mine ? Colors.red : Colors.grey.shade300;
+    return Colors.blueGrey;
+  }
+  Color numberColor(int n) {
+  const colors = [
+    Colors.blue,
+    Colors.green,
+    Colors.red,
+    Colors.purple,
+    Colors.orange,
+    Colors.teal,
+    Colors.pink,
+    Colors.brown,
+  ];
+  return colors[n - 1];
+}
+
+  String cellText(Cell cell) {
+    if (!cell.open) return cell.flag ? '🚩' : '';
+    if (cell.mine) return '💣';
+    if (cell.neighbors == 0) return '';
+    return '${cell.neighbors}';
   }
 @override
   Widget build(BuildContext context) {
+    double cellSize=30.0;
+    double finalSize = cellSize;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Сапёр')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(win
+            ? 'Победа! 🎉'
+            : gameOver
+                ? 'Проигрыш'
+                : 'Мин осталось: ${widget.mines - flags}'),
+        actions: [
+          IconButton(icon: const Icon(Icons.refresh), onPressed: reset),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              gameOver
-                  ? (win ? 'Победа! 🎉' : 'Взрыв! 💥 Попробуйте снова')
-                  : 'Мин на поле: $mines',
-              style: const TextStyle(fontSize: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                const Icon(Icons.zoom_in, size: 20),
+                Expanded(
+                  child: Slider(
+                    value: cellSize,
+                    min: 20,
+                    max: 80,
+                    divisions: 30,
+                    label: '${cellSize.round()} px',
+                    onChanged: (v) => setState(() => cellSize = v),
+                  ),
+                ),
+              ],
             ),
           ),
           Expanded(
-            child: Center(
-              child: SizedBox(
-                width: 400,
-                child: GridView.builder(
-                  physics: const NeverScrollableScrollPhysics(),
-                  shrinkWrap: true,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: cols,
-                    childAspectRatio: 1.0,
-                    mainAxisSpacing: 2,
-                    crossAxisSpacing: 2,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.vertical,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Center(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      for (int r = 0; r < widget.rows; r++)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (int c = 0; c < widget.cols; c++)
+                              GestureDetector(
+                                onTap: () => open(r, c),
+                                onLongPress: () => toggleFlag(r, c),
+                                child: Container(
+                                  width: finalSize,
+                                  height: finalSize,
+                                  margin: const EdgeInsets.all(1),
+                                  color: cellColor(grid[r][c]),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    cellText(grid[r][c]),
+                                    style: TextStyle(
+                                      fontSize: finalSize * 0.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: grid[r][c].open &&
+                                              !grid[r][c].mine &&
+                                              grid[r][c].neighbors > 0
+                                          ? numberColor(grid[r][c].neighbors)
+                                          : Colors.black,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
                   ),
-                  itemCount: rows * cols,
-                  itemBuilder: (context, index) {
-                    final r = index ~/ cols;
-                    final c = index % cols;
-                    return buildCell(r, c);
-                  },
                 ),
               ),
             ),
           ),
-          ElevatedButton(
-            onPressed: reset,
-            child: const Text('Новая игра'),
-          ),
-          const SizedBox(height: 16),
         ],
-      ),
-    );
-  }
-  
-  Widget buildCell(int r, int c) {
-    final cell = grid[r][c];
-
-    Color color = Colors.blueGrey;
-    if (cell.open) {
-      color = cell.mine ? Colors.red : Colors.grey[300]!;
-    }
-
-    String text = '';
-    if (cell.open) {
-      if (cell.mine) {
-        text = '💣';
-      } else if (cell.neighbors > 0) {
-        text = '${cell.neighbors}';
-      }
-    } else if (cell.flag) {
-      text = '🚩';
-    }
-
-    return GestureDetector(
-      onTap: () => open(r, c),
-      onLongPress: () => toggleFlag(r, c),
-      child: Container(
-        margin: const EdgeInsets.all(1),
-        color: color,
-        alignment: Alignment.center,
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
       ),
     );
   }
